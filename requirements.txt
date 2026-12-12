@@ -1,0 +1,20 @@
+# VAITE monitor Qt + YOLO11s TensorRT (Python 3.11, Windows, CUDA 13.2)
+# pip install -r requirements.txt
+# Torch cu132:
+#   pip install torch==2.15.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132
+
+numpy==2.4.6
+opencv-python==5.1.0.95
+PySide6==6.12.1
+shiboken6==6.12.1
+
+# GPU decode file (VramGrabber) + infer
+pynvvideocodec==2.2.4
+torch==2.15.0+cu132
+torchvision==0.29.2+cu132
+
+# TensorRT 10.16 — khong co tren PyPI; cai wheel NVIDIA:
+#   pip install "C:/Program Files/NVIDIA/TensorRT-10.16.1.11/python/tensorrt-10.16.1.11-cp311-none-win_amd64.whl"
+
+# Export .pt -> .engine (scripts/export_yolo11s_engine_b8.py)
+ultralytics==8.4.231

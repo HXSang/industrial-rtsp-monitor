@@ -1,0 +1,11 @@
+{
+  "active": "yolo11s",
+  "profiles": [
+    {
+      "name": "yolo11s",
+      "path": "models/exports/yolo11s.engine",
+      "kind": "engine",
+      "info": "YOLO11s TensorRT batch=8 FP16 imgsz=640"
+    }
+  ]
+}

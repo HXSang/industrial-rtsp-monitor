@@ -1,0 +1,56 @@
+# --- Python / venv ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Secrets (never GitHub) ---
+.env
+.env.*
+!.env.example
+configs/cameras/monitor.json
+src/intrusion_detection/camera/view_camera.py
+
+# Local machine paths after first run
+configs/models/registry.json
+
+# --- Logs / media ---
+logs/
+*.log
+data/recordings/
+data/snapshots/
+data/samples/
+data/test_videos/
+*.mp4
+*.avi
+*.mkv
+*.mov
+
+# --- Weights (too large; export locally) ---
+models/**/*.pt
+models/**/*.pth
+models/**/*.onnx
+models/**/*.engine
+*.engine
+*.onnx
+
+# --- CUDA / TensorRT junk ---
+*.nvd
+*.cache
