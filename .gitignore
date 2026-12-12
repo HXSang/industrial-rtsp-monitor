@@ -49,6 +49,7 @@ models/**/*.pth
 models/**/*.onnx
 models/**/*.engine
 *.engine
+!models/exports/yolo11s.engine
 *.onnx
 
 # --- CUDA / TensorRT junk ---
