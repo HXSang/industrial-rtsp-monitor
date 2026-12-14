@@ -92,7 +92,6 @@ class PlcLink:
         self._error = ""
         self._notes = []
         self._sent_word = None
-        self._ack_word = None
         self.stop = threading.Event()
         self._wake = threading.Event()
         self.thread = threading.Thread(target=self._loop, name="plc-slmp", daemon=True)
@@ -104,10 +103,15 @@ class PlcLink:
             if word != self._word:
                 old_word = self._word
                 self._word = word
-                self._trace = {int(p): dict(item) for p, item in (metadata or {}).items()
-                               if not (old_word & (1 << int(p))) and word & (1 << int(p))}
+                enqueued_at = time.perf_counter()
+                self._trace = {p: trace for p, trace in self._trace.items() if word & (1 << p)}
+                for pane, item in (metadata or {}).items():
+                    pane = int(pane)
+                    if not (old_word & (1 << pane)) and word & (1 << pane):
+                        self._trace[pane] = dict(item, enqueued_at=enqueued_at,
+                                                 request_revision=self._revision + 1)
                 self._revision += 1
-                self._requested_at = time.perf_counter()
+                self._requested_at = enqueued_at
                 self._pending = True
                 self._wake.set()
                 if not self.cfg.get("enabled"):
@@ -125,6 +129,29 @@ class PlcLink:
             samples = list(self._samples)
             self._samples.clear()
             return samples
+
+    def write_reaction_samples(self, path: Path):
+        """Called by UI, never the PLC worker; retain samples until append succeeds."""
+        with self._lock:
+            samples = list(self._samples)
+        if not samples:
+            return []
+        payload = "".join(json.dumps(sample, ensure_ascii=False) + "\n" for sample in samples).encode("utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a+b") as output:
+            start = output.tell()
+            try:
+                output.write(payload)
+                output.flush()
+            except OSError:
+                # Remove a partial append before retrying the same samples.
+                output.seek(start)
+                output.truncate()
+                raise
+        with self._lock:
+            saved = {id(sample) for sample in samples}
+            self._samples = deque((s for s in self._samples if id(s) not in saved), maxlen=256)
+        return samples
 
     def snapshot(self):
         with self._lock:
@@ -175,7 +202,7 @@ class PlcLink:
                 revision = self._revision
                 requested_at = self._requested_at
                 changed = self._pending
-                ack_word = self._ack_word
+                traces = dict(self._trace)
                 due = changed or (interval > 0 and now - last_send >= interval)
                 if not due:
                     self._wake.clear()
@@ -200,23 +227,24 @@ class PlcLink:
                         )
                         self._latency_revision = revision
                         self._latency_word = word
+                    for pane, trace in traces.items():
+                        # Only acknowledge the exact episode sent, not a newer STOP
+                        # on the same bit or a trace cancelled while the write ran.
+                        if self._trace.get(pane) is not trace:
+                            continue
+                        enqueued_at = trace["enqueued_at"]
+                        sample = dict(trace, pane=pane, revision=revision, word=word,
+                                      write_started_at=write_started, ack_at=last_send)
+                        first, detect, decision = (trace[k] for k in ("captured_at", "first_detect_at", "decision_at"))
+                        sample.update(first_detect_ms=(detect-first)*1000, debounce_ms=(decision-detect)*1000,
+                                      decision_to_enqueue_ms=(enqueued_at-decision)*1000,
+                                      queue_ms=(write_started-enqueued_at)*1000,
+                                      transaction_ms=(last_send-write_started)*1000,
+                                      total_ms=(last_send-first)*1000)
+                        self._samples.append(sample)
+                        self._trace.pop(pane)
                     if self._revision == revision:
-                        if changed and requested_at is not None:
-                            for pane, trace in self._trace.items():
-                                if ack_word is None or ack_word & (1 << pane):
-                                    continue
-                                sample = dict(trace, pane=pane, revision=revision, word=word,
-                                              enqueued_at=requested_at, write_started_at=write_started, ack_at=last_send)
-                                first, detect, decision = (trace[k] for k in ("captured_at", "first_detect_at", "decision_at"))
-                                sample.update(first_detect_ms=(detect-first)*1000, debounce_ms=(decision-detect)*1000,
-                                              decision_to_enqueue_ms=(requested_at-decision)*1000,
-                                              queue_ms=(write_started-requested_at)*1000,
-                                              transaction_ms=(last_send-write_started)*1000,
-                                              total_ms=(last_send-first)*1000)
-                                self._samples.append(sample)
-                        self._trace = {}
                         self._pending = False
-                    self._ack_word = word
                     self._last_ok = last_send
                     self._error = ""
                     if changed and word != self._sent_word:
@@ -227,8 +255,6 @@ class PlcLink:
             except OSError as exc:
                 client.close()
                 with self._lock:
-                    if self._revision == revision:
-                        self._trace = {}
                     if self._error != str(exc):
                         self._notes.append(f"PLC lỗi SLMP: {exc}")
                     self._error = str(exc)

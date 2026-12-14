@@ -423,21 +423,17 @@ class SharedDetector:
                 if occupied and not track.get("seen"):
                     self._notes.append(f"Phát hiện người trong ROI — {runtime_config.PANE_TITLES[pane]} ({n_in} người)")
                 track["seen"] = bool(occupied)
-                if not occupied:
-                    self._reset_episode_locked(pane)
-                else:
-                    episode = self._episodes.get(pane)
-                    if episode is None:
-                        episode = {"sequence": seq, "captured_at": captured,
-                                   "first_detect_at": now, "count": 0}
-                        self._episodes[pane] = episode
-                    episode["count"] += 1
+                if occupied and pane not in self._episodes:
+                    self._episodes[pane] = {"sequence": seq, "captured_at": captured,
+                                            "first_detect_at": now}
                 previous_alert = bool(track.get("alert"))
                 update_occupancy(track, occupied, need_in, need_out)
-                if (occupied and not previous_alert and track.get("alert")
-                        and episode["count"] >= max(1, int(need_in))):
-                    metadata[pane] = {k: episode[k] for k in ("sequence", "captured_at", "first_detect_at")}
-                    metadata[pane]["decision_at"] = time.perf_counter()
+                if occupied and not previous_alert and track.get("alert"):
+                    metadata[pane] = dict(self._episodes[pane], decision_at=time.perf_counter())
+                # Match the actual debounce reset; one empty frame need not
+                # clear the person counter or cancel an already requested STOP.
+                if not occupied and track["in"] == 0 and not track.get("alert"):
+                    self._reset_episode_locked(pane)
             self._send_word_locked(metadata)
 
     def _hold(self, frame):

@@ -82,8 +82,10 @@ class ReactionTest(unittest.TestCase):
                 engine._commit_occupancy([(0, [], occupied, int(occupied), job, [], [], 5, 2, False, seq)])
             hit(1, True)
             hit(2, False)
+            self.assertIn(0, engine._episodes)
+            hit(3, False)
             self.assertEqual(engine._episodes, {})
-            hit(3, True)
+            hit(4, True)
             with engine._lock:
                 engine._fault_locked(0, 'test')
             self.assertEqual(engine._episodes, {})

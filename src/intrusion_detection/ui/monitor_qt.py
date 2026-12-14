@@ -390,17 +390,14 @@ class MonitorQt(QMainWindow):
             self.roi_lbl.setStyleSheet("color:#a4b0be; font-family:Consolas; font-size:12px;")
 
     def _publish_plc(self):
-        samples = self.plc.take_reaction_samples()
-        if samples:
-            try:
-                LOG_DIR.mkdir(parents=True, exist_ok=True)
-                with (LOG_DIR / "reaction.jsonl").open("a", encoding="utf-8") as output:
-                    for sample in samples:
-                        output.write(json.dumps(sample, ensure_ascii=False) + "\n")
-                        print(f"[REACTION] camera={sample['pane'] + 1} revision={sample['revision']} "
-                              f"frame→PLC ACK={sample['total_ms']:.1f} ms", flush=True)
-            except OSError as exc:
-                print(f"[REACTION] Không ghi được log: {exc}", file=sys.stderr, flush=True)
+        try:
+            samples = self.plc.write_reaction_samples(LOG_DIR / "reaction.jsonl")
+        except OSError as exc:
+            print(f"[REACTION] Không ghi được log, giữ mẫu để thử lại: {exc}", file=sys.stderr, flush=True)
+            samples = []
+        for sample in samples:
+            print(f"[REACTION] camera={sample['pane'] + 1} revision={sample['revision']} "
+                  f"frame→PLC ACK={sample['total_ms']:.1f} ms", flush=True)
         for msg in self.engine.take_system_notes():
             self.log(msg)
         for msg in self.engine.take_notes():
