@@ -1,11 +1,31 @@
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 
-from intrusion_detection.vision.tensorrt_yolo import decode_person, letterbox
+from intrusion_detection.vision.tensorrt_yolo import TensorRTYOLO, decode_person, letterbox
 
 
 class TensorRTYOLODecodeTest(unittest.TestCase):
+    def test_trace_is_opt_in_and_captures_only_one_batch(self):
+        detector = TensorRTYOLO.__new__(TensorRTYOLO)
+        detector._closed = False
+        detector._trace_enabled = False
+        detector._trace_calls = 0
+        detector._trace_complete = False
+        detector._trace = None
+        detector._predict_impl = Mock(return_value=[[]])
+        with patch('torch.profiler.profile') as profile:
+            self.assertEqual(detector.predict([], .5), [[]])
+            profile.assert_not_called()
+            detector._trace_enabled = True
+            for _ in range(80):
+                self.assertEqual(detector.predict([], .5), [[]])
+            profile.assert_called_once()
+            profile.return_value.__enter__.assert_called_once()
+            profile.return_value.__exit__.assert_called_once()
+            self.assertTrue(detector._trace_complete)
+
     def test_letterbox_keeps_aspect(self):
         image = np.zeros((100, 200, 3), dtype=np.uint8)
         canvas, scale, pad_x, pad_y = letterbox(image, 640)

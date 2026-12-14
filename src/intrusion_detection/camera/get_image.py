@@ -34,31 +34,6 @@ def _enable_hw(cap):
         pass
 
 
-_NVDEC_LOCK = threading.Lock()
-
-
-def _nvdec_open(source):
-    import PyNvVideoCodec as nvc
-    with _NVDEC_LOCK:
-        demuxer = nvc.CreateDemuxer(filename=source)
-        decoder = nvc.CreateDecoder(
-            gpuid=0,
-            codec=demuxer.GetNvCodecId(),
-            usedevicememory=False,
-            outputColorType=nvc.OutputColorType.RGB,
-        )
-    fps = float(demuxer.FrameRate() or 0.0)
-    if fps < 1.0 or fps > 120.0:
-        fps = 25.0
-    return demuxer, decoder, 1.0 / fps
-
-
-def _frame_bgr(decoded):
-    import torch
-    rgb = torch.as_tensor(decoded).numpy()
-    return np.ascontiguousarray(rgb[:, :, ::-1])
-
-
 class FrameGrabber:
     """Luồng nền đọc liên tục; get_frame() / latest() lấy frame mới nhất."""
 
@@ -134,35 +109,6 @@ class FrameGrabber:
             fps = 25.0
         return 1.0 / fps
 
-    def _run_nvdec(self):
-        is_file = not self.source.lower().startswith("rtsp://")
-        demuxer, decoder, period = _nvdec_open(self.source)
-        self.hw_decode = True
-        next_t = time.perf_counter()
-        while not self.stop.is_set():
-            got = False
-            for packet in demuxer:
-                if self.stop.is_set():
-                    return True
-                t0 = time.perf_counter()
-                frames = decoder.Decode(packet)
-                t1 = time.perf_counter()
-                for decoded in frames:
-                    got = True
-                    self._publish(_frame_bgr(decoded), (t1 - t0) * 1000)
-                    if is_file:
-                        next_t += period
-                        delay = next_t - time.perf_counter()
-                        if delay > 0:
-                            self.stop.wait(delay)
-            if not got:
-                return False
-            if not is_file:
-                return False
-            demuxer, decoder, period = _nvdec_open(self.source)
-            next_t = time.perf_counter()
-        return True
-
     def _run_cv(self):
         is_file = not self.source.lower().startswith("rtsp://")
         cap = None
@@ -212,13 +158,6 @@ class FrameGrabber:
 
     def _run(self):
         try:
-            is_file = not self.source.lower().startswith("rtsp://")
-            if is_file:
-                try:
-                    if self._run_nvdec():
-                        return
-                except Exception:
-                    self.hw_decode = False
             self._run_cv()
         finally:
             self.done.set()

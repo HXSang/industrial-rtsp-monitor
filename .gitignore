@@ -53,6 +53,9 @@ models/**/*.engine
 !models/exports/yolo11s.engine
 *.onnx
 
+# --- Local experiments (not published) ---
+/experiments/
+
 # --- CUDA / TensorRT junk ---
 *.nvd
 *.cache

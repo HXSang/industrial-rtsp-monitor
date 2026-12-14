@@ -486,7 +486,6 @@ class MonitorQt(QMainWindow):
             return
         if not self._ensure_model():
             return
-        from intrusion_detection.gpu_pipeline.grabber import VramGrabber
         paths = list(paths)[: runtime_config.PANE_COUNT]
         self._stop_sources()
         self.source_mode = "experiment"
@@ -498,13 +497,13 @@ class MonitorQt(QMainWindow):
         for i, path in enumerate(paths):
             key = str(Path(path).resolve())
             if key not in by_path:
-                by_path[key] = VramGrabber(path)
+                by_path[key] = FrameGrabber(path)
             name = f"file_{i}"
             self.streams[name] = by_path[key]
             self.pane_sources.append(name)
         self._sync_detection_config()
         self._set_indicator("THỬ NGHIỆM", "#9b59b6")
-        self.log(f"Thử nghiệm {len(by_path)} NVDEC VRAM / {len(paths)} ô")
+        self.log(f"Thử nghiệm {len(by_path)} video CPU / {len(paths)} ô")
 
     def _ensure_model(self):
         if self.detector is not None:
@@ -573,9 +572,19 @@ class MonitorQt(QMainWindow):
             f"Copy/frame {fmt(ai, 'copy_frame_ms')}",
             f"Copy/batch {fmt(ai, 'copy_batch_ms')}",
             f"Predict tổng {fmt(ai, 'predict_ms')}",
+            f"Pack CPU wall {fmt(ai, 'pack_ms')}",
             f"CPU chờ GPU {fmt(ai, 'trt_wait_cpu_ms')}",
             f"Pack GPU {fmt(ai, 'pack_gpu_ms')} | TRT {fmt(ai, 'trt_ms')}",
             f"NMS+D2H {fmt(ai, 'nms_ms')}",
+            "Post CPU wall ms (gồm launch/chờ; không phải thời gian kernel GPU riêng):",
+            f"  Scores/FP32 {fmt(ai, 'post_scores_ms')} | XYXY {fmt(ai, 'post_xyxy_ms')}",
+            f"  Lọc confidence {fmt(ai, 'post_filter_ms')} | NMS {fmt(ai, 'post_nms_ms')}",
+            f"  Gather sau NMS {fmt(ai, 'post_gather_ms')} | Meta CPU {fmt(ai, 'post_meta_ms')}",
+            f"  Remap CPU {fmt(ai, 'post_remap_ms')} | Ghép tensor {fmt(ai, 'post_pack_ms')}",
+            f"  D2H+NumPy (gồm chờ GPU) {fmt(ai, 'post_d2h_ms')} | Python list {fmt(ai, 'post_python_ms')}",
+            "Post số lượng/batch: P50 / P95 / max (không phải ms)",
+            f"  Ảnh {fmt(ai, 'post_images')} | Ứng viên {fmt(ai, 'post_candidates')}",
+            f"  Qua confidence {fmt(ai, 'post_filtered')} | Sau NMS {fmt(ai, 'post_kept')}",
             f"ROI+word {fmt(ai, 'decision_ms')}",
             f"Ảnh→quyết định {fmt(ai, 'frame_to_decision_ms')}",
             f"PLC chờ {fmt(plc['metrics'], 'queue_ms')}",

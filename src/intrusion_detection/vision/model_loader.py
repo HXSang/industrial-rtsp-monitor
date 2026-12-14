@@ -62,11 +62,11 @@ def _load_yolo(path: Path):
 
 def _load_engine(path: Path):
     try:
-        from intrusion_detection.gpu_pipeline.engine import VramYOLO
+        from intrusion_detection.vision.tensorrt_yolo import TensorRTYOLO
     except ImportError as error:
         raise ModelLoadError("Thiếu TensorRT/torch CUDA để nạp file .engine.") from error
     try:
-        return VramYOLO(path)
+        return TensorRTYOLO(path)
     except Exception as error:
         raise ModelLoadError(f"Không nạp được TensorRT engine: {error}") from error
 

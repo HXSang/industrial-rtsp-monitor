@@ -181,7 +181,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.7,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -190,7 +190,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.5,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -199,7 +199,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.7,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -208,7 +208,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.7,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -217,7 +217,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.7,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -226,7 +226,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.5,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,
@@ -235,7 +235,7 @@
     {
       "bypass": false,
       "detect_fps": 100,
-      "confidence": 0.7,
+      "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,
       "plc_interval_ms": 200,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -117,6 +119,11 @@ class TensorRTYOLO:
         self.output = self.buffers[output_name]
         self.batch = int(self.input.shape[0])
         self.last_times = {"pack_ms": 0.0, "trt_ms": 0.0, "nms_ms": 0.0}
+        # Opt-in, bounded trace on the AI thread; never enabled in normal runs.
+        self._trace_enabled = os.environ.get("VAITE_CUDA_TRACE") == "1"
+        self._trace_calls = 0
+        self._trace = None
+        self._trace_complete = False
 
     def _pack_gpu(self, frames):
         """BGR uint8 CPU → letterbox / RGB / /255 / FP16 trên GPU, ghi thẳng vào self.input."""
@@ -140,6 +147,24 @@ class TensorRTYOLO:
         return n, meta
 
     def predict(self, frames, conf=0.5, verbose=False):
+        if not self._trace_enabled or self._closed:
+            return self._predict_impl(frames, conf, verbose)
+        self._trace_calls += 1
+        if self._trace_calls != 61:
+            return self._predict_impl(frames, conf, verbose)
+        self._trace = torch.profiler.profile(activities=[
+            torch.profiler.ProfilerActivity.CPU,
+            torch.profiler.ProfilerActivity.CUDA,
+        ])
+        print("[CUDA TRACE] capturing one AI batch; profiling adds overhead", flush=True)
+        with self._trace:
+            try:
+                return self._predict_impl(frames, conf, verbose)
+            finally:
+                self._trace_complete = True
+                # Export is deferred until close, outside the detection loop.
+
+    def _predict_impl(self, frames, conf=0.5, verbose=False):
         del verbose
         if self._closed:
             return [[] for _ in frames]
@@ -154,7 +179,8 @@ class TensorRTYOLO:
         self.stream.synchronize()
         t2 = time.perf_counter()
         from intrusion_detection.gpu_pipeline.nms_batch import decode_person_batch
-        out = decode_person_batch(self.output[:n], meta, conf)
+        post_times = {}
+        out = decode_person_batch(self.output[:n], meta, conf, timings=post_times)
         t3 = time.perf_counter()
         self.last_times = {
             "pack_ms": (t1 - t0) * 1000,
@@ -162,6 +188,7 @@ class TensorRTYOLO:
             "pack_gpu_ms": ev_start.elapsed_time(ev_pack),
             "trt_wait_cpu_ms": (t2 - t1) * 1000,
             "nms_ms": (t3 - t2) * 1000,
+            **post_times,
         }
         return out
 
@@ -169,6 +196,16 @@ class TensorRTYOLO:
         if self._closed:
             return
         self._closed = True
+        if self._trace is not None and self._trace_complete:
+            try:
+                with tempfile.NamedTemporaryFile(prefix="vaite-cuda-", suffix=".json", delete=False) as trace_file:
+                    trace_path = trace_file.name
+                self._trace.export_chrome_trace(trace_path)
+                print(f"[CUDA TRACE] saved: {trace_path}", flush=True)
+                print(self._trace.key_averages().table(sort_by="self_cpu_time_total", row_limit=20), flush=True)
+            except Exception as exc:
+                print(f"[CUDA TRACE] export failed: {exc}", flush=True)
+            self._trace = None
         try:
             self.stream.synchronize()
         except Exception:
