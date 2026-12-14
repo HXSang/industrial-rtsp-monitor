@@ -70,7 +70,7 @@ class VramGrabber:
 
     def _publish(self, tensor, read_ms=0.0):
         preview = self._make_preview(tensor)
-        now = time.monotonic()
+        now = time.perf_counter()
         with self._lock:
             self.frame = tensor
             self.preview = preview
@@ -105,7 +105,7 @@ class VramGrabber:
                     if self.stop.wait(1.0):
                         break
                     continue
-                next_t = time.monotonic()
+                next_t = time.perf_counter()
                 got = False
                 try:
                     for packet in demuxer:
@@ -119,7 +119,7 @@ class VramGrabber:
                             self._publish(self._to_cuda_rgb(decoded), (t1 - t0) * 1000)
                             if self.pace:
                                 next_t += period
-                                delay = next_t - time.monotonic()
+                                delay = next_t - time.perf_counter()
                                 if delay > 0:
                                     self.stop.wait(delay)
                 except Exception as exc:

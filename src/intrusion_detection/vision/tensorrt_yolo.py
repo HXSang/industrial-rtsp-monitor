@@ -92,6 +92,7 @@ class TensorRTYOLO:
         self.engine = engine
         self.context = engine.create_execution_context()
         self.stream = torch.cuda.Stream()
+        self._timing_events = [torch.cuda.Event(enable_timing=True) for _ in range(3)]
         self.buffers = {}
         self._closed = False
         input_name = None
@@ -143,9 +144,13 @@ class TensorRTYOLO:
         if self._closed:
             return [[] for _ in frames]
         t0 = time.perf_counter()
+        ev_start, ev_pack, ev_trt = self._timing_events
+        ev_start.record(self.stream)
         n, meta = self._pack_gpu(frames)
+        ev_pack.record(self.stream)
         t1 = time.perf_counter()
         self.context.execute_async_v3(int(self.stream.cuda_stream))
+        ev_trt.record(self.stream)
         self.stream.synchronize()
         t2 = time.perf_counter()
         from intrusion_detection.gpu_pipeline.nms_batch import decode_person_batch
@@ -153,7 +158,9 @@ class TensorRTYOLO:
         t3 = time.perf_counter()
         self.last_times = {
             "pack_ms": (t1 - t0) * 1000,
-            "trt_ms": (t2 - t1) * 1000,
+            "trt_ms": ev_pack.elapsed_time(ev_trt),
+            "pack_gpu_ms": ev_start.elapsed_time(ev_pack),
+            "trt_wait_cpu_ms": (t2 - t1) * 1000,
             "nms_ms": (t3 - t2) * 1000,
         }
         return out

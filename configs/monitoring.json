@@ -1,0 +1,4 @@
+{
+  "freshness_timeout_s": 1.0,
+  "health_check_interval_ms": 50
+}

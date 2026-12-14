@@ -26,6 +26,7 @@ Desktop.ini
 .env.*
 !.env.example
 configs/cameras/monitor.json
+configs/plc.json
 src/intrusion_detection/camera/view_camera.py
 
 # Local machine paths after first run

@@ -116,6 +116,7 @@ class CameraSettingsQt(QDialog):
             detect_fps=fps, confidence=conf,
             person_frames=person, empty_frames=empty, plc_interval_ms=plc_ms, roi_point="center",
         )
+        self.app._sync_detection_config()
         runtime_config.save(self.app.settings)
         self.app.log(f"Đã lưu setting {runtime_config.PANE_TITLES[self.pane]}.")
         self.accept()
@@ -153,7 +154,7 @@ class CameraEditorQt(QDialog):
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self._render)
-        self.timer.start(16)
+        self.timer.start(self.app.display_config["refresh_interval_ms"])
         self.finished.connect(lambda _=0: self._on_close())
 
     def _on_close(self):
@@ -177,18 +178,17 @@ class CameraEditorQt(QDialog):
         if frame is None:
             return
         result, _ = self.app.engine.snapshot(self.app._detect_key(self.pane))
-        locked = None if result is None else result.get("frame")
-        if locked is not None:
-            rgb = np.ascontiguousarray(locked.copy(), dtype=np.uint8)
-            shown_seq = int(result.get("sequence") or sequence or 0)
-            drawn = self.app._draw_rois(rgb, self.pane, live_seq=shown_seq)
-        else:
-            rgb = pane_rgb(frame, 960, 960, preview)
-            if rgb is None:
-                return
-            drawn = self.app._draw_rois(
-                rgb, self.pane, live_seq=sequence or 0, draw_boxes=False,
-            )
+        locked = result.get("source_frame") if result else None
+        rgb = pane_rgb(locked if locked is not None else frame,
+                       self.app.display_config["preview_max_width"],
+                       self.app.display_config["preview_max_height"],
+                       None if locked is not None else preview)
+        if rgb is None:
+            return
+        shown_seq = int(result.get("sequence") or sequence or 0) if result else (sequence or 0)
+        drawn = self.app._draw_rois(
+            rgb, self.pane, live_seq=shown_seq, draw_boxes=locked is not None and bool(result.get("valid")), result=result,
+        )
         self.video.set_rgb(drawn)
 
     def start_draw(self):
@@ -229,6 +229,7 @@ class CameraEditorQt(QDialog):
     def save_roi(self):
         if self.app.draft_roi[self.pane] and len(self.app.draft_roi[self.pane]) >= 3:
             self.finish_roi()
+        self.app._sync_detection_config()
         runtime_config.save(self.app.settings)
         self.app.log(f"Đã lưu ROI {runtime_config.PANE_TITLES[self.pane]}.")
 

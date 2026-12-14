@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "host": "192.168.1.10",
+  "port": 5000,
+  "network": 0,
+  "pc": 255,
+  "io_module": 1023,
+  "station": 0,
+  "device": "D",
+  "address": 100,
+  "watchdog_ms": 200,
+  "timeout_s": 1.0
+}

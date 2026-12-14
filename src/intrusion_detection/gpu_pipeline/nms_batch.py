@@ -1,4 +1,4 @@
-"""NMS batch: topk GPU, batched_nms, mot lan D2H. Khong mask.any() sync."""
+"""NMS batch: confidence filter, batched_nms, mot lan D2H. Khong topk."""
 
 from __future__ import annotations
 
@@ -6,23 +6,19 @@ import torch
 from torchvision.ops import batched_nms, nms
 
 PERSON_CLASS = 0
-MAX_DET = 50
 
 
-def decode_person_batch(pred, meta, conf, iou=0.45, max_det=MAX_DET):
+def decode_person_batch(pred, meta, conf, iou=0.45):
     n = int(pred.shape[0])
     if n == 0:
         return []
     device = pred.device
-    scores = pred[:, 4 + PERSON_CLASS]
-    k = min(int(max_det), int(scores.shape[1]))
-    top_sc, top_idx = scores.topk(k, dim=1)
-    xywh = pred[:, :4].gather(2, top_idx.unsqueeze(1).expand(-1, 4, -1)).float()
-    top_sc = top_sc.float()
+    scores = pred[:, 4 + PERSON_CLASS].float()
+    xywh = pred[:, :4].float()
     x, y, w, h = xywh.unbind(1)
     xyxy = torch.stack([x - w / 2, y - h / 2, x + w / 2, y + h / 2], dim=2)
     if n == 1:
-        sc = top_sc[0]
+        sc = scores[0]
         keep = sc >= conf
         boxes = xyxy[0][keep]
         sc = sc[keep]
@@ -33,9 +29,9 @@ def decode_person_batch(pred, meta, conf, iou=0.45, max_det=MAX_DET):
         else:
             return [[]]
     else:
-        b_idx, j_idx = torch.where(top_sc >= conf)
+        b_idx, j_idx = torch.where(scores >= conf)
         boxes = xyxy[b_idx, j_idx]
-        sc = top_sc[b_idx, j_idx]
+        sc = scores[b_idx, j_idx]
         keep = batched_nms(boxes, sc, b_idx, iou)
         boxes, sc, b_idx = boxes[keep], sc[keep], b_idx[keep]
     info = torch.as_tensor(meta, device=device, dtype=torch.float32)

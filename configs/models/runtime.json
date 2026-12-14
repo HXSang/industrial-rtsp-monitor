@@ -180,7 +180,7 @@
   "cameras": [
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.7,
       "person_frames": 5,
       "empty_frames": 5,
@@ -189,7 +189,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.5,
       "person_frames": 5,
       "empty_frames": 5,
@@ -198,7 +198,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.7,
       "person_frames": 5,
       "empty_frames": 5,
@@ -207,7 +207,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.7,
       "person_frames": 5,
       "empty_frames": 5,
@@ -216,7 +216,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.7,
       "person_frames": 5,
       "empty_frames": 5,
@@ -225,7 +225,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.5,
       "person_frames": 5,
       "empty_frames": 5,
@@ -234,7 +234,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.7,
       "person_frames": 5,
       "empty_frames": 5,
@@ -243,7 +243,7 @@
     },
     {
       "bypass": false,
-      "detect_fps": 15,
+      "detect_fps": 100,
       "confidence": 0.3,
       "person_frames": 5,
       "empty_frames": 5,

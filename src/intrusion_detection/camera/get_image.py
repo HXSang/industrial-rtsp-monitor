@@ -85,7 +85,7 @@ class FrameGrabber:
         return self
 
     def _publish(self, frame, read_ms):
-        now = time.monotonic()
+        now = time.perf_counter()
         with self._lock:
             self.frame = frame
             self.sequence += 1
@@ -138,7 +138,7 @@ class FrameGrabber:
         is_file = not self.source.lower().startswith("rtsp://")
         demuxer, decoder, period = _nvdec_open(self.source)
         self.hw_decode = True
-        next_t = time.monotonic()
+        next_t = time.perf_counter()
         while not self.stop.is_set():
             got = False
             for packet in demuxer:
@@ -152,7 +152,7 @@ class FrameGrabber:
                     self._publish(_frame_bgr(decoded), (t1 - t0) * 1000)
                     if is_file:
                         next_t += period
-                        delay = next_t - time.monotonic()
+                        delay = next_t - time.perf_counter()
                         if delay > 0:
                             self.stop.wait(delay)
             if not got:
@@ -160,7 +160,7 @@ class FrameGrabber:
             if not is_file:
                 return False
             demuxer, decoder, period = _nvdec_open(self.source)
-            next_t = time.monotonic()
+            next_t = time.perf_counter()
         return True
 
     def _run_cv(self):
@@ -178,7 +178,7 @@ class FrameGrabber:
                     continue
                 if is_file:
                     period = self._file_period(cap)
-                    next_t = time.monotonic()
+                    next_t = time.perf_counter()
             t0 = time.perf_counter()
             try:
                 ok, frame = cap.read()
@@ -188,7 +188,7 @@ class FrameGrabber:
             if not ok:
                 if is_file:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                    next_t = time.monotonic()
+                    next_t = time.perf_counter()
                     continue
                 self.failed = True
                 cap.release()
@@ -198,7 +198,7 @@ class FrameGrabber:
             self._publish(frame, (t1 - t0) * 1000)
             if is_file:
                 next_t += period
-                delay = next_t - time.monotonic()
+                delay = next_t - time.perf_counter()
                 if delay > 0:
                     self.stop.wait(delay)
                 else:
@@ -206,7 +206,7 @@ class FrameGrabber:
                         if not cap.grab():
                             break
                         next_t += period
-                        delay = next_t - time.monotonic()
+                        delay = next_t - time.perf_counter()
         if cap is not None:
             cap.release()
 
