@@ -1,4 +1,4 @@
-# VAITE.26.001 — 8-camera industrial intrusion monitor
+# 8-camera industrial intrusion monitor
 
 Windows Qt application for up to **8 camera panes**, YOLO11s TensorRT person detection, ROI occupancy/debounce, and **Mitsubishi SLMP PLC** integration. The UI is in Vietnamese.
 
