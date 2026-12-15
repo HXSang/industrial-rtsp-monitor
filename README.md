@@ -127,15 +127,6 @@ python scripts/reaction_report.py logs/reaction.jsonl
 
 The current reaction instrumentation has known sample-retention limitations; recorded successful ACK samples are not a complete failure-rate or worst-case safety measurement.
 
-## Tests
-
-```bat
-set PYTHONPATH=src
-python -m unittest discover -s tests/unit -v
-```
-
-Latest validation of this production snapshot: **51/52 tests passed**. The existing failure is `test_model_registry.test_detect_kind_from_suffix`: `program/best.pth` is expected to resolve to `rfdetr`, but currently resolves to `unknown` without identifying metadata. The 6 postprocessing tests and 3 TensorRT tests pass. These results do not establish live eight-camera throughput; no real camera/PLC run was performed for the NVDEC separation.
-
 ## Files excluded from GitHub
 
 `.gitignore` excludes local experiments (`experiments/`), virtual environments, Python caches, logs, videos, private camera/PLC configuration, local model registry and most model artifacts. The existing `models/exports/yolo11s.engine` is an explicit exception and remains tracked. Never commit camera passwords or machine-specific secrets.
