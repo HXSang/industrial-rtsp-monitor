@@ -14,6 +14,8 @@ import torch
 import torch.nn.functional as F
 from torchvision.ops import nms
 
+from intrusion_detection.gpu_pipeline.nms_batch import decode_person_batch
+
 
 PERSON_CLASS = 0
 IMGSZ = 640
@@ -118,6 +120,9 @@ class TensorRTYOLO:
         self.input = self.buffers[input_name]
         self.output = self.buffers[output_name]
         self.batch = int(self.input.shape[0])
+        self._geom = None
+        self._geom_filled = None
+        self._host = None
         self.last_times = {"pack_ms": 0.0, "trt_ms": 0.0, "nms_ms": 0.0}
         # Opt-in, bounded trace on the AI thread; never enabled in normal runs.
         self._trace_enabled = os.environ.get("VAITE_CUDA_TRACE") == "1"
@@ -125,13 +130,13 @@ class TensorRTYOLO:
         self._trace = None
         self._trace_complete = False
 
-    def _pack_gpu(self, frames):
-        """BGR uint8 CPU → letterbox / RGB / /255 / FP16 trên GPU, ghi thẳng vào self.input."""
-        n = min(len(frames), self.batch)
-        self.input.fill_(114.0 / 255.0)
+    def _pack_gpu_per_frame(self, frames):
+        n = len(frames)
         meta = []
         with torch.cuda.stream(self.stream):
-            for i, frame in enumerate(frames[:n]):
+            self.input.fill_(114.0 / 255.0)
+            self._geom_filled = None
+            for i, frame in enumerate(frames):
                 h, w = frame.shape[:2]
                 scale = min(IMGSZ / w, IMGSZ / h)
                 new_w = max(1, int(round(w * scale)))
@@ -141,10 +146,45 @@ class TensorRTYOLO:
                 t = torch.from_numpy(np.ascontiguousarray(frame))
                 t = t.to(device="cuda", non_blocking=True)
                 t = t[:, :, [2, 1, 0]].permute(2, 0, 1).unsqueeze(0).float()
-                t = F.interpolate(t, size=(new_h, new_w), mode="bilinear", align_corners=False)
+                t = F.interpolate(
+                    t, size=(new_h, new_w), mode="bilinear", align_corners=False, antialias=True
+                )
                 self.input[i, :, pad_y:pad_y + new_h, pad_x:pad_x + new_w] = (t / 255.0).to(self.input.dtype)
                 meta.append((scale, pad_x, pad_y, w, h))
         return n, meta
+
+    def _pack_gpu(self, frames):
+        """BGR uint8 CPU → letterbox / RGB / /255 / FP16 trên GPU, ghi thẳng vào self.input."""
+        if len(frames) > self.batch:
+            raise ValueError(f"Batch {len(frames)} vượt engine batch {self.batch}")
+        n = len(frames)
+        if n == 0:
+            return 0, []
+        h, w = frames[0].shape[:2]
+        if any(frame.shape[0] != h or frame.shape[1] != w for frame in frames):
+            return self._pack_gpu_per_frame(frames)
+        scale = min(IMGSZ / w, IMGSZ / h)
+        new_w = max(1, int(round(w * scale)))
+        new_h = max(1, int(round(h * scale)))
+        pad_x = (IMGSZ - new_w) // 2
+        pad_y = (IMGSZ - new_h) // 2
+        if self._geom != (h, w):
+            self._geom = (h, w)
+            self._geom_filled = None
+            self._host = torch.empty((self.batch, h, w, 3), dtype=torch.uint8).pin_memory()
+        for i in range(n):
+            self._host[i].numpy()[:] = np.ascontiguousarray(frames[i])
+        with torch.cuda.stream(self.stream):
+            if self._geom_filled != (h, w):
+                self.input.fill_(114.0 / 255.0)
+                self._geom_filled = (h, w)
+            x = self._host[:n].to("cuda", non_blocking=True)
+            x = x[:, :, :, [2, 1, 0]].permute(0, 3, 1, 2).float()
+            x = F.interpolate(
+                x, size=(new_h, new_w), mode="bilinear", align_corners=False, antialias=True
+            )
+            self.input[:n, :, pad_y:pad_y + new_h, pad_x:pad_x + new_w] = (x / 255.0).to(self.input.dtype)
+        return n, [(scale, pad_x, pad_y, w, h)] * n
 
     def predict(self, frames, conf=0.5, verbose=False):
         if not self._trace_enabled or self._closed:
@@ -176,11 +216,10 @@ class TensorRTYOLO:
         t1 = time.perf_counter()
         self.context.execute_async_v3(int(self.stream.cuda_stream))
         ev_trt.record(self.stream)
-        self.stream.synchronize()
         t2 = time.perf_counter()
-        from intrusion_detection.gpu_pipeline.nms_batch import decode_person_batch
         post_times = {}
-        out = decode_person_batch(self.output[:n], meta, conf, timings=post_times)
+        with torch.cuda.stream(self.stream):
+            out = decode_person_batch(self.output[:n], meta, conf, timings=post_times)
         t3 = time.perf_counter()
         self.last_times = {
             "pack_ms": (t1 - t0) * 1000,
