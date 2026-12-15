@@ -126,7 +126,3 @@ python scripts/reaction_report.py logs/reaction.jsonl
 ```
 
 The current reaction instrumentation has known sample-retention limitations; recorded successful ACK samples are not a complete failure-rate or worst-case safety measurement.
-
-## Files excluded from GitHub
-
-`.gitignore` excludes local experiments (`experiments/`), virtual environments, Python caches, logs, videos, private camera/PLC configuration, local model registry and most model artifacts. The existing `models/exports/yolo11s.engine` is an explicit exception and remains tracked. Never commit camera passwords or machine-specific secrets.
